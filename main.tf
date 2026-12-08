@@ -1,28 +1,29 @@
+
 # Resource Group
 resource "azurerm_resource_group" "rg" {
-  name     = "demo1-demo-rg"
-  location = "South India"
+  name     = local.rg_name
+  location = var.location
 }
 
 # Virtual Network
 resource "azurerm_virtual_network" "vnet" {
-  name                = "demo1-demo-vnet"
+  name                = local.vnet_name
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
-  address_space       = ["10.0.0.0/16"]
+  address_space       = [var.address_space]
 }
 
 # Subnet
 resource "azurerm_subnet" "subnet1" {
-  name                 = "demo1-demo-subnet1"
+  name                 = local.subnet_name
   resource_group_name  = azurerm_resource_group.rg.name
   virtual_network_name = azurerm_virtual_network.vnet.name
-  address_prefixes     = ["10.0.1.0/24"]
+  address_prefixes     = [var.subnet_address]
 }
 
-# Public IP for NAT Gateway
+# NAT Gateway Public IP
 resource "azurerm_public_ip" "nat_ip" {
-  name                = "demo1-demo-nat-ip"
+  name                = local.Nat_ip_name
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
 
@@ -32,20 +33,20 @@ resource "azurerm_public_ip" "nat_ip" {
 
 # NAT Gateway
 resource "azurerm_nat_gateway" "nat" {
-  name                = "demo1-demo-nat"
+  name                = local.Nat_ip_name
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
 
   sku_name = "Standard"
 }
 
-# Associate Public IP to NAT
+# Associate Public IP to NAT Gateway
 resource "azurerm_nat_gateway_public_ip_association" "nat_assoc" {
   nat_gateway_id       = azurerm_nat_gateway.nat.id
   public_ip_address_id = azurerm_public_ip.nat_ip.id
 }
 
-# Associate NAT to Subnet
+# Associate NAT Gateway to Subnet
 resource "azurerm_subnet_nat_gateway_association" "subnet_nat" {
   subnet_id      = azurerm_subnet.subnet1.id
   nat_gateway_id = azurerm_nat_gateway.nat.id
@@ -53,7 +54,7 @@ resource "azurerm_subnet_nat_gateway_association" "subnet_nat" {
 
 # Network Security Group
 resource "azurerm_network_security_group" "nsg" {
-  name                = "demo1-demo-nsg"
+  name                = local.nsg_name
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
 
@@ -63,10 +64,8 @@ resource "azurerm_network_security_group" "nsg" {
     direction                  = "Inbound"
     access                     = "Allow"
     protocol                   = "Tcp"
-
     source_port_range          = "*"
     destination_port_range     = "80"
-
     source_address_prefix      = "*"
     destination_address_prefix = "*"
   }
@@ -80,7 +79,7 @@ resource "azurerm_subnet_network_security_group_association" "nsg_assoc" {
 
 # Route Table
 resource "azurerm_route_table" "rt" {
-  name                = "demo1-demo-rt"
+  name                = local.route_table_name
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
 
@@ -95,4 +94,57 @@ resource "azurerm_route_table" "rt" {
 resource "azurerm_subnet_route_table_association" "rt_assoc" {
   subnet_id      = azurerm_subnet.subnet1.id
   route_table_id = azurerm_route_table.rt.id
+}
+
+# Windows VM Public IP
+resource "azurerm_public_ip" "vm_ip" {
+  name                = local.vm_ip_name
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+
+  allocation_method = "Static"
+  sku               = "Standard"
+}
+
+# Windows VM Network Interface
+resource "azurerm_network_interface" "nic" {
+  name                = local.nic_name
+  location            = azurerm_resource_group.rg.location
+  resource_group_name = azurerm_resource_group.rg.name
+
+  ip_configuration {
+    name                          = "internal"
+    subnet_id                     = azurerm_subnet.subnet1.id
+    private_ip_address_allocation = "Dynamic"
+    public_ip_address_id          = azurerm_public_ip.vm_ip.id
+  }
+}
+
+# Windows Virtual Machine
+resource "azurerm_windows_virtual_machine" "vm" {
+  name                = local.vm_name
+  computer_name       = "demo1winvm"
+  resource_group_name = azurerm_resource_group.rg.name
+  location            = azurerm_resource_group.rg.location
+
+  size           = var.vm_size
+  admin_username = var.admin_name
+  admin_password = var.admin_password
+
+  network_interface_ids = [
+    azurerm_network_interface.nic.id
+  ]
+
+  os_disk {
+    name                 = local.os_disk_name
+    caching              = "ReadWrite"
+    storage_account_type = "Standard_LRS"
+  }
+
+  source_image_reference {
+    publisher = "MicrosoftWindowsServer"
+    offer     = "WindowsServer"
+    sku       = "2022-datacenter-azure-edition"
+    version   = "latest"
+  }
 }
