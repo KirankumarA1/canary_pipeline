@@ -1,4 +1,3 @@
-
 # Resource Group
 resource "azurerm_resource_group" "rg" {
   name     = local.rg_name
@@ -95,7 +94,6 @@ resource "azurerm_subnet_route_table_association" "rt_assoc" {
   subnet_id      = azurerm_subnet.subnet1.id
   route_table_id = azurerm_route_table.rt.id
 }
-
 # Windows VM Public IP
 resource "azurerm_public_ip" "vm_ip" {
   name                = local.vm_ip_name
