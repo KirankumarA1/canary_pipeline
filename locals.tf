@@ -23,3 +23,4 @@ locals {
   storage_account_kind = "StorageV2"
   st_cont_name    = "demo1demostcont"
   }
+
