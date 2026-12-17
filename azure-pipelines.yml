@@ -1,3 +1,4 @@
+
 trigger:
 - main
 
@@ -5,76 +6,44 @@ pool:
   name: kiran-agent-pool
 
 stages:
-- stage: Build
-  displayName: Build Stage
-
-  jobs:
-  - job: Terraform_Build
-    displayName: Terraform Build
-
-    steps:
-    - task: TerraformInstaller@1
-      inputs:
-        terraformVersion: 'latest'
-
-    - task: TerraformTask@5
-      displayName: Terraform Init
-      inputs:
-        provider: 'azurerm'
-        command: 'init'
-        backendServiceArm: 'renu-azure-connection'
-        backendAzureRmOverrideSubscriptionID: '0b005ebc-8569-4c12-9d17-4774bb6f7012'
-        backendAzureRmResourceGroupName: 'devops_rg'
-        backendAzureRmStorageAccountName: 'kiranst121'
-        backendAzureRmContainerName: 'renucontainer'
-        backendAzureRmKey: 'terraform.tfstate'
-    - task: TerraformTask@5
-      displayName: Terraform Validate
-      inputs:
-        provider: 'azurerm'
-        command: 'validate'
-
-    - task: TerraformTask@5
-      displayName: Terraform Plan
-      inputs:
-        provider: 'azurerm'
-        command: 'plan'
-        environmentServiceNameAzureRM: 'renu-azure-connection'
-
 - stage: Deploy
-  displayName: Canary Deployment
-  dependsOn: Build
+  displayName: RunOnce Deployment
 
   jobs:
-  - deployment: Terraform_Canary
-    displayName: Terraform Canary
+  - deployment: Terraform_RunOnce
+    displayName: Terraform_RunOnce
     environment: 'production'
 
     strategy:
-      canary:
-        increments: [1, 2, 4]
-
-        preDeploy:
-          steps:
-          - script: echo "Starting Canary Deployment"
-
+      runOnce:
         deploy:
           steps:
-          - script: echo "Canary Deployment Started"
 
-        routeTraffic:
-          steps:
-          - script: echo "Routing Canary Traffic"
+          - task: TerraformInstaller@1
+            inputs:
+              terraformVersion: 'latest'
 
-        postRouteTraffic:
-          steps:
-          - script: echo "Validating Canary Deployment"
+          - task: TerraformTask@5
+            displayName: Terraform Init
+            inputs:
+              provider: 'azurerm'
+              command: 'init'
+              backendServiceArm: 'renu-azure-connection'
+              backendAzureRmOverrideSubscriptionID: '0b005ebc-8569-4c12-9d17-4774bb6f7012'
+              backendAzureRmResourceGroupName: 'devops_rg'
+              backendAzureRmStorageAccountName: 'kiranst121'
+              backendAzureRmContainerName: 'renucontainer'
+              backendAzureRmKey: 'terraform.tfstate'
 
-        on:
-          failure:
-            steps:
-            - script: echo "Canary Deployment Failed"
+          - task: TerraformTask@5
+            displayName: Terraform Validate
+            inputs:
+              provider: 'azurerm'
+              command: 'validate'
 
-          success:
-            steps:
-            - script: echo "Canary Deployment Successful"
+          - task: TerraformTask@5
+            displayName: Terraform Plan
+            inputs:
+              provider: 'azurerm'
+              command: 'plan'
+              environmentServiceNameAzureRM: 'renu-azure-connection'
