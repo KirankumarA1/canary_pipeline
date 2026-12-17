@@ -32,7 +32,7 @@ resource "azurerm_public_ip" "vm_ip" {
 
 # Two Network Interfaces
 resource "azurerm_network_interface" "nic" {
-  count = 2
+  count = 5
 
   name                = "${local.nic_name}-${count.index + 1}"
   location            = var.location
@@ -42,12 +42,12 @@ resource "azurerm_network_interface" "nic" {
     name                          = "internal"
     subnet_id                     = azurerm_subnet.subnet1.id
     private_ip_address_allocation = "Dynamic"
-    public_ip_address_id          = azurerm_public_ip.vm_ip[count.index].id
+  #  public_ip_address_id          = azurerm_public_ip.vm_ip[count.index].id
   }
 }
 # Two Windows Virtual Machines
 resource "azurerm_windows_virtual_machine" "vm" {
-  count = 2
+  count = 5
 
   name                = "${local.vm_name}-${count.index + 1}"
   computer_name       = "demo1win${count.index + 1}"
