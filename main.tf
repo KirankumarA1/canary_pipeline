@@ -19,6 +19,32 @@ resource "azurerm_subnet" "subnet1" {
   virtual_network_name = azurerm_virtual_network.vnet.name
   address_prefixes     = [var.subnet_address]
 }
+# Two VM Public IPs
+resource "azurerm_public_ip" "vm_ip" {
+  count = 2
+
+  name                = "${local.vm_ip_name}-${count.index + 1}"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.rg.name
+  allocation_method   = "Static"
+  sku                 = "Standard"
+}
+
+# Two Network Interfaces
+resource "azurerm_network_interface" "nic" {
+  count = 2
+
+  name                = "${local.nic_name}-${count.index + 1}"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.rg.name
+
+  ip_configuration {
+    name                          = "internal"
+    subnet_id                     = azurerm_subnet.subnet1.id
+    private_ip_address_allocation = "Dynamic"
+    public_ip_address_id          = azurerm_public_ip.vm_ip[count.index].id
+  }
+}
 # Two Windows Virtual Machines
 resource "azurerm_windows_virtual_machine" "vm" {
   count = 2
@@ -35,7 +61,6 @@ resource "azurerm_windows_virtual_machine" "vm" {
   network_interface_ids = [
     azurerm_network_interface.nic[count.index].id
   ]
-  availability_set_id = azurerm_availability_set.avset.id
 
   os_disk {
     name                 = "${local.os_disk_name}-${count.index + 1}"
